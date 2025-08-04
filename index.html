@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Vendor's Guide to Digital Success | Interactive SPA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 
+        Merger & AI Implementation Plan:
+        1.  Base Structure: The SPA's narrative scroll structure is retained.
+        2.  Head & Styling: Unified on the "Calm Professional" teal palette. Added new styles for the AI generator and loading modal.
+        3.  Content Integration:
+            -   'Platform Comparison' table from infographic is used.
+            -   'Core Benefits Radar Chart' is integrated.
+            -   'Key Insights by Vendor Niche' stat cards are integrated.
+        4.  Gemini API Integration:
+            -   A new "AI-Powered Strategy Generator" section is added before "Levers for Growth".
+            -   This section includes a dropdown menu (dynamically populated from the insight cards) and a "Generate Strategy" button.
+            -   A JavaScript function `handleStrategyGeneration` is created.
+        5.  Pricing Section Integration:
+            -   A new "Pricing & Packages" section is added before the final "Conclusion".
+            -   This section uses a three-card layout for tiered pricing and a grid for optional add-ons.
+            -   It's designed to be responsive and visually consistent with the rest of the page.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #3D4C5A;
+        }
+        .text-accent { color: #005F73; }
+        .bg-accent { background-color: #005F73; }
+        .border-accent { border-color: #005F73; }
+        .nav-link {
+            transition: color 0.3s ease;
+            position: relative;
+        }
+        .nav-link:hover { color: #003E4C; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -4px;
+            left: 50%;
+            background-color: #005F73;
+            transition: all 0.3s ease;
+        }
+        .nav-link:hover::after { width: 100%; left: 0; }
+        .fade-in {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        .fade-in.visible { opacity: 1; transform: translateY(0); }
+        .card-flip { perspective: 1000px; }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card-flip.flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+        }
+        .card-back { transform: rotateY(180deg); background-color: #E0FBFC; }
+        .funnel-step {
+            opacity: 0;
+            transform: translateX(-30px);
+            transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+        }
+        .funnel-step.visible { opacity: 1; transform: translateX(0); }
+        .funnel-line { height: 0; transition: height 0.8s ease-in-out; }
+        .funnel-line.visible { height: 100%; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 400px; }
+        }
+        .stat-card {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.1);
+        }
+        /* AI Generator Styles */
+        #ai-strategy-result {
+            white-space: pre-wrap; /* Allows line breaks and spacing from the AI to be rendered */
+        }
+         /* Loading Modal Styles */
+        .loading-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+        }
+        .loader {
+            border: 8px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 8px solid #005F73;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Loading Modal -->
+    <div id="loading-modal" class="loading-modal hidden opacity-0">
+        <div class="loader"></div>
+    </div>
+
+    <!-- Header & Navigation -->
+    <header id="header" class="bg-white/80 backdrop-blur-md sticky top-0 z-50 shadow-sm">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-accent">Vendor's Digital Guide</h1>
+            <nav class="hidden md:flex space-x-8">
+                <a href="#journey" class="nav-link font-medium">The Journey</a>
+                <a href="#benefits" class="nav-link font-medium">Benefits</a>
+                <a href="#ai-strategy" class="nav-link font-medium">✨ AI Strategy</a>
+                <a href="#pricing" class="nav-link font-medium">Pricing</a>
+                <a href="#growth" class="nav-link font-medium">Growth</a>
+            </nav>
+            <a href="#conclusion" class="hidden md:inline-block bg-accent text-white font-semibold px-5 py-2 rounded-lg hover:bg-opacity-90 transition-colors">Get Started</a>
+            <button id="mobile-menu-button" class="md:hidden p-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-4 6h4" /></svg>
+            </button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden">
+            <a href="#journey" class="block py-2 px-6 text-center text-gray-700 hover:bg-gray-100">The Journey</a>
+            <a href="#benefits" class="block py-2 px-6 text-center text-gray-700 hover:bg-gray-100">Benefits</a>
+            <a href="#ai-strategy" class="block py-2 px-6 text-center text-gray-700 hover:bg-gray-100">✨ AI Strategy</a>
+            <a href="#pricing" class="block py-2 px-6 text-center text-gray-700 hover:bg-gray-100">Pricing</a>
+            <a href="#growth" class="block py-2 px-6 text-center text-gray-700 hover:bg-gray-100">Growth</a>
+            <div class="p-4"><a href="#conclusion" class="w-full block text-center bg-accent text-white font-semibold px-5 py-2 rounded-lg hover:bg-opacity-90 transition-colors">Get Started</a></div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-12 md:py-20">
+
+        <!-- Hero Section -->
+        <section class="text-center fade-in">
+            <h2 class="text-4xl md:text-6xl font-bold leading-tight mb-4">From <span class="text-accent">Social Buzz</span> to a Thriving Business</h2>
+            <p class="max-w-3xl mx-auto text-lg md:text-xl text-gray-600 mb-8">This interactive guide explores how to transform your online following into a robust, credible, and scalable business. Move beyond rented social media space and build your own digital empire.</p>
+        </section>
+
+        <!-- The Journey Section (Chapter 1) -->
+        <section id="journey" class="py-16 md:py-24">
+            <div class="text-center mb-12"><h3 class="text-3xl md:text-4xl font-bold mb-3">Platform Control: Rented vs. Owned</h3><p class="max-w-3xl mx-auto text-gray-600">Social media is a great starting point, but true growth happens on your own platform. Here's a clear breakdown of the two paths.</p></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start max-w-4xl mx-auto">
+                <div class="border-2 border-red-200 bg-red-50 p-6 rounded-lg fade-in"><h3 class="text-xl font-bold text-red-700 mb-3">Social Media (Rented Space)</h3><ul class="space-y-3 text-gray-700"><li class="flex items-start"><span class="text-red-500 mr-3 font-bold text-xl mt-px">✗</span> <span>Algorithm dependency dictates reach</span></li><li class="flex items-start"><span class="text-red-500 mr-3 font-bold text-xl mt-px">✗</span> <span>Limited branding & customization</span></li><li class="flex items-start"><span class="text-red-500 mr-3 font-bold text-xl mt-px">✗</span> <span>No direct ownership of customer data</span></li><li class="flex items-start"><span class="text-red-500 mr-3 font-bold text-xl mt-px">✗</span> <span>High competition for attention in-feed</span></li><li class="flex items-start"><span class="text-red-500 mr-3 font-bold text-xl mt-px">✗</span> <span>Risk of account suspension or policy changes</span></li></ul></div>
+                <div class="border-2 border-green-200 bg-green-50 p-6 rounded-lg fade-in" style="transition-delay: 200ms;"><h3 class="text-xl font-bold text-green-700 mb-3">Website (Owned Asset)</h3><ul class="space-y-3 text-gray-700"><li class="flex items-start"><span class="text-green-500 mr-3 font-bold text-xl mt-px">✔</span> <span>Full control over user experience</span></li><li class="flex items-start"><span class="text-green-500 mr-3 font-bold text-xl mt-px">✔</span> <span>Unlimited branding & design freedom</span></li><li class="flex items-start"><span class="text-green-500 mr-3 font-bold text-xl mt-px">✔</span> <span>Direct ownership of analytics & customer data</span></li><li class="flex items-start"><span class="text-green-500 mr-3 font-bold text-xl mt-px">✔</span> <span>Build long-term SEO value and authority</span></li><li class="flex items-start"><span class="text-green-500 mr-3 font-bold text-xl mt-px">✔</span> <span>A permanent, stable digital headquarters</span></li></ul></div>
+            </div>
+        </section>
+
+        <!-- Core Benefits Radar Chart Section -->
+        <section id="benefits" class="py-16 md:py-24 bg-white rounded-2xl">
+            <div class="text-center mb-4 px-4"><h3 class="text-3xl md:text-4xl font-bold mb-3">The Big Picture: Core Website Benefits</h3><p class="max-w-2xl mx-auto text-gray-600 mb-8">A website dramatically enhances key business metrics compared to relying solely on social platforms. It provides a robust foundation for growth, establishing trust and operational efficiency.</p></div>
+            <div class="fade-in chart-container"><canvas id="benefitsRadarChart"></canvas></div>
+        </section>
+
+        <!-- Blueprint Section -->
+        <section id="blueprint" class="py-16 md:py-24">
+            <div class="text-center mb-12 px-4"><h3 class="text-3xl md:text-4xl font-bold mb-3">Your Website Blueprint</h3><p class="max-w-2xl mx-auto text-gray-600">Building a powerful website starts with the right components. Click on each card to explore the essentials of your digital shopfront.</p></div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-6 px-4">
+                <div class="card-flip fade-in" style="min-height: 150px;"><div class="card-inner"><div class="card-front bg-accent text-white"><h5 class="text-xl font-bold">Homepage</h5><p class="text-sm mt-2">Click to Reveal</p></div><div class="card-back"><p class="text-sm text-center text-gray-700">Your digital storefront window. It needs a clear value proposition, a glimpse of your best offerings, and obvious paths for visitors.</p></div></div></div>
+                <div class="card-flip fade-in" style="transition-delay: 100ms; min-height: 150px;"><div class="card-inner"><div class="card-front bg-accent text-white"><h5 class="text-xl font-bold">About Page</h5><p class="text-sm mt-2">Click to Reveal</p></div><div class="card-back"><p class="text-sm text-center text-gray-700">Tell your brand's story, your mission, and the passion behind your products. People connect with people, not just products.</p></div></div></div>
+                <div class="card-flip fade-in" style="transition-delay: 200ms; min-height: 150px;"><div class="card-inner"><div class="card-front bg-accent text-white"><h5 class="text-xl font-bold">Products</h5><p class="text-sm mt-2">Click to Reveal</p></div><div class="card-back"><p class="text-sm text-center text-gray-700">A clean, easy-to-navigate display of what you offer. Use high-quality images and concise, benefit-driven descriptions.</p></div></div></div>
+                <div class="card-flip fade-in" style="transition-delay: 300ms; min-height: 150px;"><div class="card-inner"><div class="card-front bg-accent text-white"><h5 class="text-xl font-bold">Contact Page</h5><p class="text-sm mt-2">Click to Reveal</p></div><div class="card-back"><p class="text-sm text-center text-gray-700">Make it effortless for customers to reach you with a simple contact form, your email address, and a phone number.</p></div></div></div>
+                <div class="card-flip fade-in" style="transition-delay: 400ms; min-height: 150px;"><div class="card-inner"><div class="card-front bg-accent text-white"><h5 class="text-xl font-bold">Mobile First</h5><p class="text-sm mt-2">Click to Reveal</p></div><div class="card-back"><p class="text-sm text-center text-gray-700">A non-negotiable! Your site must look and function perfectly on smartphones, where most of your social audience will find you.</p></div></div></div>
+            </div>
+        </section>
+        
+        <!-- Key Insights Section -->
+        <section id="insights" class="py-16 md:py-24 bg-white rounded-2xl">
+            <div class="text-center mb-12 px-4"><h3 class="text-3xl md:text-4xl font-bold mb-3">Key Insights by Vendor Niche</h3><p class="max-w-2xl mx-auto text-gray-600">A website offers unique advantages tailored to specific industries. Find yours below.</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div class="stat-card fade-in"><p class="text-4xl mb-3">💍</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Handmade Jewelry">Handmade Jewelry</h3><p class="text-gray-600">Establishes an exclusive gallery, enhancing brand story and perceived value beyond a crowded feed.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:50ms;"><p class="text-4xl mb-3">🚚</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Food Trucks">Food Trucks</h3><p class="text-gray-600">Unlocks pre-orders and catering bookings, creating revenue streams independent of the truck's location.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:100ms;"><p class="text-4xl mb-3">👕</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Fashion Boutiques">Fashion Boutiques</h3><p class="text-gray-600">Enables full control over branding, lookbooks, and sales funnels, maximizing profit and customer data ownership.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:150ms;"><p class="text-4xl mb-3">🎉</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Event Planners">Event Planners</h3><p class="text-gray-600">Acts as a dynamic portfolio that builds trust, pre-qualifies leads, and showcases expertise 24/7.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:200ms;"><p class="text-4xl mb-3">🧘</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Wellness Coaches">Wellness Coaches</h3><p class="text-gray-600">Legitimizes expertise and automates scheduling, enabling scalable programs like online courses.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:250ms;"><p class="text-4xl mb-3">🥬</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Produce Sellers">Produce Sellers</h3><p class="text-gray-600">Facilitates CSA subscriptions and pre-orders, creating predictable revenue and reducing waste.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:300ms;"><p class="text-4xl mb-3">💾</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Digital Creators">Digital Creators</h3><p class="text-gray-600">Allows for direct sales, eliminating marketplace fees and building a direct email list of customers.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:350ms;"><p class="text-4xl mb-3">📈</p><h3 class="font-bold text-lg mb-1" data-vendor-type="B2B Services">B2B Services</h3><p class="text-gray-600">Serves as a non-negotiable cornerstone of trust, validating expertise and streamlining lead generation.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:400ms;"><p class="text-4xl mb-3">🥐</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Artisanal Bakers">Artisanal Bakers</h3><p class="text-gray-600">Streamlines complex custom orders and payments, reducing admin and minimizing errors.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:450ms;"><p class="text-4xl mb-3">🤖</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Gadget Sellers">Gadget Sellers</h3><p class="text-gray-600">Hosts rich support content (manuals, FAQs), reducing support tickets and building a brand community.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:500ms;"><p class="text-4xl mb-3">🎓</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Online Tutors">Online Tutors</h3><p class="text-gray-600">Acts as a virtual classroom for hosting courses and resources, automating enrollment and payments.</p></div>
+                <div class="stat-card fade-in" style="transition-delay:550ms;"><p class="text-4xl mb-3">🛠</p><h3 class="font-bold text-lg mb-1" data-vendor-type="Home Services">Home Services</h3><p class="text-gray-600">Amplifies local SEO visibility, allowing clients to find, vet, and book services online with ease.</p></div>
+            </div>
+        </section>
+
+        <!-- AI-Powered Strategy Generator Section -->
+        <section id="ai-strategy" class="py-16 md:py-24 bg-teal-50 rounded-2xl">
+            <div class="text-center mb-12 px-4">
+                <h3 class="text-3xl md:text-4xl font-bold mb-3">✨ AI-Powered Strategy Generator ✨</h3>
+                <p class="max-w-2xl mx-auto text-gray-600">Go beyond general advice. Select your vendor type and let our AI craft a starting strategy tailored just for you.</p>
+            </div>
+            <div class="max-w-2xl mx-auto px-4">
+                <div class="bg-white p-8 rounded-xl shadow-lg">
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <select id="vendor-type-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent transition">
+                            <option value="">-- Select Your Vendor Type --</option>
+                        </select>
+                        <button id="generate-strategy-btn" class="w-full sm:w-auto bg-accent text-white font-bold px-8 py-3 rounded-lg hover:bg-opacity-90 transition-colors flex-shrink-0">Generate My Strategy</button>
+                    </div>
+                    <div id="strategy-result-container" class="mt-8 pt-6 border-t border-gray-200 min-h-[100px]">
+                        <p class="text-gray-500">Your personalized strategy will appear here...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pricing & Packages Section -->
+        <section id="pricing" class="py-16 md:py-24">
+            <div class="text-center mb-12 px-4">
+                <h3 class="text-3xl md:text-4xl font-bold mb-3">Pricing & Packages</h3>
+                <p class="max-w-2xl mx-auto text-gray-600">Transparent, value-based pricing to get you online. Choose the package that fits your goals.</p>
+            </div>
+            
+            <!-- Tiered Packages -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                <!-- Tier 1 -->
+                <div class="fade-in bg-white rounded-xl shadow-lg p-8 flex flex-col">
+                    <h4 class="text-2xl font-bold text-accent">Vendor Showcase</h4>
+                    <p class="mt-2 text-gray-500">Establish a credible, professional online hub.</p>
+                    <p class="text-4xl font-extrabold my-6">₦300k - ₦600k</p>
+                    <ul class="space-y-4 mb-8 text-gray-700">
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>5-7 Pages (Home, About, etc.)</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Mobile Responsive Design</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Social Media Integration</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Basic SEO & Google My Business</li>
+                    </ul>
+                    <a href="#conclusion" class="mt-auto w-full text-center bg-gray-100 text-accent font-bold py-3 px-6 rounded-lg hover:bg-gray-200 transition">Select Plan</a>
+                </div>
+
+                <!-- Tier 2 -->
+                <div class="fade-in bg-white rounded-xl shadow-2xl p-8 flex flex-col border-2 border-accent relative">
+                    <div class="absolute top-0 -translate-y-1/2 bg-accent text-white px-4 py-1 rounded-full text-sm font-bold uppercase">Recommended</div>
+                    <h4 class="text-2xl font-bold text-accent">Online Shopfront</h4>
+                    <p class="mt-2 text-gray-500">Start selling directly to your audience.</p>
+                    <p class="text-4xl font-extrabold my-6">₦700k - ₦1.5m</p>
+                    <ul class="space-y-4 mb-8 text-gray-700">
+                        <li class="flex items-center font-bold"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Everything in Showcase, plus:</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>E-commerce Functionality</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Secure Payment Gateway</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Basic Inventory Management</li>
+                    </ul>
+                     <a href="#conclusion" class="mt-auto w-full text-center bg-accent text-white font-bold py-3 px-6 rounded-lg hover:bg-opacity-90 transition">Select Plan</a>
+                </div>
+
+                <!-- Tier 3 -->
+                <div class="fade-in bg-white rounded-xl shadow-lg p-8 flex flex-col">
+                    <h4 class="text-2xl font-bold text-accent">Growth Platform</h4>
+                    <p class="mt-2 text-gray-500">A scalable solution for rapid growth.</p>
+                    <p class="text-4xl font-extrabold my-6">₦1.6m+</p>
+                    <ul class="space-y-4 mb-8 text-gray-700">
+                        <li class="flex items-center font-bold"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Everything in Shopfront, plus:</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Advanced E-commerce Features</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Marketing Integrations (Email/SMS)</li>
+                        <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Post-launch Support (3-6 months)</li>
+                    </ul>
+                     <a href="#conclusion" class="mt-auto w-full text-center bg-gray-100 text-accent font-bold py-3 px-6 rounded-lg hover:bg-gray-200 transition">Select Plan</a>
+                </div>
+            </div>
+
+            <!-- Optional Add-ons -->
+            <div class="mt-20">
+                <h4 class="text-2xl font-bold text-center mb-8">Optional Add-ons & Customizations</h4>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-4xl mx-auto">
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Advanced SEO</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Content Creation</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Digital Marketing</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Custom Integrations</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Loyalty Programs</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Website Training</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Expedited Delivery</p></div>
+                    <div class="fade-in bg-teal-50 rounded-lg p-4 text-center"><p class="font-semibold">Maintenance Plans</p></div>
+                </div>
+            </div>
+            
+            <!-- Payment Terms -->
+            <div class="mt-20 max-w-2xl mx-auto text-center bg-white p-8 rounded-xl shadow-lg">
+                <h4 class="font-bold text-xl mb-3">Payment Terms</h4>
+                <p class="text-gray-600">We believe in partnership and transparency. Our projects typically follow a milestone-based payment structure, starting with a <strong class="text-accent">30-50% upfront deposit</strong> to secure your project slot.</p>
+            </div>
+        </section>
+
+
+        <!-- Growth Section (Chapter 4) -->
+        <section id="growth" class="py-16 md:py-24 bg-white rounded-2xl mt-16">
+             <div class="text-center mb-12 px-4"><h3 class="text-3xl md:text-4xl font-bold mb-3">Levers for Growth</h3><p class="max-w-2xl mx-auto text-gray-600">Once your foundation is set, focus on scaling your success. Select a lever to explore key strategies for long-term growth.</p></div>
+            <div class="max-w-4xl mx-auto px-4">
+                <div class="flex justify-center border-b mb-8"><button class="growth-tab active-tab py-3 px-6 font-semibold text-accent border-b-2 border-accent" data-target="analytics">Data & Analytics</button><button class="growth-tab py-3 px-6 font-semibold text-gray-500" data-target="marketing">Advanced Marketing</button><button class="growth-tab py-3 px-6 font-semibold text-gray-500" data-target="support">Support & Maintenance</button></div>
+                <div id="growth-content-area">
+                    <div id="analytics" class="growth-content"><h4 class="font-bold text-xl mb-4">Leverage Data to Make Smarter Decisions</h4><p class="text-gray-600">Connect your website to analytics tools like Google Analytics to understand traffic sources, popular pages, conversion rates, and customer demographics. This data is gold for making informed decisions about your products and marketing efforts. Use A/B testing to experiment with different layouts and CTAs to see what resonates best with your audience.</p></div>
+                    <div id="marketing" class="growth-content hidden"><h4 class="font-bold text-xl mb-4">Expand Your Reach Beyond Social Media</h4><p class="text-gray-600">Consistently publish high-quality content like blog posts or guides to establish yourself as an authority and improve SEO. Consider targeted paid advertising on social media or Google to drive qualified traffic directly to your product pages. Forming partnerships with complementary businesses or influencers can also significantly expand your reach.</p></div>
+                    <div id="support" class="growth-content hidden"><h4 class="font-bold text-xl mb-4">Protect and Optimize Your Investment</h4><p class="text-gray-600">A website is a living asset that requires ongoing care. Regular security updates are essential to protect against threats. Performance optimization ensures your site remains fast and responsive, which is crucial for user experience and SEO. Regularly updating content and fixing bugs ensures a smooth customer journey and keeps your site relevant.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Conclusion Section -->
+        <section id="conclusion" class="py-16 md:py-24 text-center">
+            <h3 class="text-3xl md:text-4xl font-bold mb-4">Your Digital Future Starts Now</h3><p class="max-w-3xl mx-auto text-lg text-gray-600 mb-8">You now have the roadmap to transform your social media following into a credible, scalable, and profitable online business. A professional website is the single most impactful investment you can make in your brand's future.</p>
+            <a href="mailto:otunmise5@gmail.com" class="inline-block bg-accent text-white font-bold text-lg px-8 py-4 rounded-lg hover:bg-opacity-90 transition-colors shadow-lg">Ready to Build? Let's Talk</a>
+            <div class="mt-10">
+                <h4 class="font-semibold text-gray-700">Or contact us directly via WhatsApp:</h4>
+                <div class="flex items-center justify-center space-x-6 mt-4">
+                    <a href="https://wa.me/2347032293819" target="_blank" class="flex items-center space-x-2 text-gray-600 hover:text-accent transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" class="text-green-500"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.894 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.269.655 4.512 1.924 6.344l-1.226 4.485 4.535-1.182z M8.138 9.283c-.055-.12-.308-.184-.448-.184-.112 0-.247-.002-.372-.005-.124-.002-.309.025-.473.136-.191.127-.383.319-.542.531-.179.232-.341.487-.341.776 0 .428.12.83.369 1.181.249.349.531.668.965 1.125.684.708 1.523 1.25 2.641 1.772 1.482.684 2.458.621 3.003.57.594-.057 1.181-.232 1.364-.877.184-.645.184-1.18.125-1.277-.057-.1-.232-.157-.473-.282-.24-.125-.531-.208-.588-.232-.058-.025-.116-.042-.173-.042-.058 0-.142.004-.217.043-.075.04-.183.184-.24.282-.1.174-.292.42-.42.542-.124.124-.248.136-.372.082-.124-.058-.531-.192-1.023-.589-.57-.453-.945-.945-1.041-1.125-.095-.184-.015-.292.058-.384.075-.092.174-.232.24-.308.066-.075.124-.157.182-.258.058-.1.082-.184.025-.308-.057-.124-.531-1.25-1.023-2.189-.434-.813-.717-.684-.945-.666-.228.016-.473.016-.621.016z"/></svg><span>+234 703 229 3819</span></a>
+                    <a href="https://wa.me/2349053136807" target="_blank" class="flex items-center space-x-2 text-gray-600 hover:text-accent transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" class="text-green-500"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.894 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.269.655 4.512 1.924 6.344l-1.226 4.485 4.535-1.182z M8.138 9.283c-.055-.12-.308-.184-.448-.184-.112 0-.247-.002-.372-.005-.124-.002-.309.025-.473.136-.191.127-.383.319-.542.531-.179.232-.341.487-.341.776 0 .428.12.83.369 1.181.249.349.531.668.965 1.125.684.708 1.523 1.25 2.641 1.772 1.482.684 2.458.621 3.003.57.594-.057 1.181-.232 1.364-.877.184-.645.184-1.18.125-1.277-.057-.1-.232-.157-.473-.282-.24-.125-.531-.208-.588-.232-.058-.025-.116-.042-.173-.042-.058 0-.142.004-.217.043-.075.04-.183.184-.24.282-.1.174-.292.42-.42.542-.124.124-.248.136-.372.082-.124-.058-.531-.192-1.023-.589-.57-.453-.945-.945-1.041-1.125-.095-.184-.015-.292.058-.384.075-.092.174-.232.24-.308.066-.075.124-.157.182-.258.058-.1.082-.184.025-.308-.057-.124-.531-1.25-1.023-2.189-.434-.813-.717-.684-.945-.666-.228.016-.473.016-.621.016z"/></svg><span>+234 905 313 6807</span></a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Elements ---
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const vendorTypeSelect = document.getElementById('vendor-type-select');
+            const generateBtn = document.getElementById('generate-strategy-btn');
+            const resultContainer = document.getElementById('strategy-result-container');
+            const loadingModal = document.getElementById('loading-modal');
+
+            // --- Populate Vendor Select Dropdown ---
+            const vendorCards = document.querySelectorAll('.stat-card h3[data-vendor-type]');
+            vendorCards.forEach(card => {
+                const vendorName = card.getAttribute('data-vendor-type');
+                const option = document.createElement('option');
+                option.value = vendorName;
+                option.textContent = vendorName;
+                vendorTypeSelect.appendChild(option);
+            });
+
+            // --- Gemini API Call Handler ---
+            const handleStrategyGeneration = async () => {
+                const selectedVendor = vendorTypeSelect.value;
+                if (!selectedVendor) {
+                    resultContainer.innerHTML = '<p class="text-red-500">Please select a vendor type first.</p>';
+                    return;
+                }
+
+                // Show loading modal
+                loadingModal.classList.remove('hidden');
+                setTimeout(() => loadingModal.classList.remove('opacity-0'), 10);
+
+                resultContainer.innerHTML = '<p class="text-gray-500">Generating your personalized strategy with AI...</p>';
+
+                // Construct the prompt for the Gemini API
+                const prompt = `As a professional business consultant, create a concise and actionable business and marketing strategy for a "${selectedVendor}" business. The strategy should be easy for a new business owner to understand and implement.
+
+Structure the response with the following sections:
+1.  **Unique Selling Proposition (USP):** What makes this business stand out?
+2.  **Key Marketing Channel to Dominate:** Where should they focus their initial marketing efforts for the best ROI?
+3.  **Customer Retention Tactic:** How can they turn one-time buyers into loyal customers?
+
+Provide clear, creative, and specific ideas for each section.`;
+
+                try {
+                    // Define API details
+                    let chatHistory = [];
+                    chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+                    const payload = { contents: chatHistory };
+                    const apiKey = "AIzaSyC8YGG7q4EqhSdg4kEse1LJFiMSjEBnn9o"; // API key is handled by the environment
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+                    // Make the API call
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API Error: ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    let text = 'Sorry, the AI could not generate a response. Please try again.';
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        text = result.candidates[0].content.parts[0].text;
+                    }
+
+                    // Format and display the result
+                    resultContainer.innerHTML = text
+                        .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-accent">$1</strong>') // Bold
+                        .replace(/\n/g, '<br>'); // New lines
+
+                } catch (error) {
+                    console.error("Error generating strategy:", error);
+                    resultContainer.innerHTML = '<p class="text-red-500">An error occurred while generating the strategy. Please check the console for details and try again.</p>';
+                } finally {
+                    // Hide loading modal
+                    loadingModal.classList.add('opacity-0');
+                    setTimeout(() => loadingModal.classList.add('hidden'), 300);
+                }
+            };
+            
+            if(generateBtn) generateBtn.addEventListener('click', handleStrategyGeneration);
+
+            // --- Existing Interactivity ---
+            if(mobileMenuButton) mobileMenuButton.addEventListener('click', () => { mobileMenu.classList.toggle('hidden'); });
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) { entry.target.classList.add('visible'); }
+                });
+            }, { threshold: 0.1 });
+            const elementsToFade = document.querySelectorAll('.fade-in, .funnel-step, .stat-card');
+            elementsToFade.forEach(el => observer.observe(el));
+            
+            const funnelObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if(entry.isIntersecting) { document.querySelector('.funnel-line').classList.add('visible'); }
+                });
+            }, { threshold: 0.2 });
+            const funnelElement = document.getElementById('funnel');
+            if(funnelElement) funnelObserver.observe(funnelElement);
+
+            const cards = document.querySelectorAll('.card-flip');
+            cards.forEach(card => { card.addEventListener('click', () => { card.classList.toggle('flipped'); }); });
+
+            const tabs = document.querySelectorAll('.growth-tab');
+            const contents = document.querySelectorAll('.growth-content');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('active-tab', 'text-accent', 'border-accent'));
+                    tabs.forEach(t => t.classList.add('text-gray-500'));
+                    tab.classList.add('active-tab', 'text-accent', 'border-accent');
+                    tab.classList.remove('text-gray-500');
+                    const targetId = tab.dataset.target;
+                    contents.forEach(content => {
+                        content.id === targetId ? content.classList.remove('hidden') : content.classList.add('hidden');
+                    });
+                });
+            });
+
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+                    if (targetElement) {
+                        if (!mobileMenu.classList.contains('hidden')) { mobileMenu.classList.add('hidden'); }
+                        const headerOffset = document.getElementById('header').offsetHeight;
+                        const elementPosition = targetElement.getBoundingClientRect().top;
+                        const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+                        window.scrollTo({ top: offsetPosition, behavior: "smooth" });
+                    }
+                });
+            });
+
+            // --- Chart.js functionality ---
+            const themePalette = {
+                primary: 'rgba(0, 95, 115, 0.6)',
+                primaryBorder: 'rgba(0, 95, 115, 1)',
+            };
+            
+            const defaultChartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        bodyFont: { family: "'Inter', sans-serif" },
+                        titleFont: { family: "'Inter', sans-serif" }
+                    }
+                }
+            };
+
+            const radarCtx = document.getElementById('benefitsRadarChart');
+            if (radarCtx) {
+                new Chart(radarCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Credibility', 'Sales Control', 'Automation', 'Brand Identity', 'Customer Reach', 'Data Ownership'],
+                        datasets: [{
+                            label: 'Impact of a Website',
+                            data: [9, 8, 7, 9, 7, 10],
+                            backgroundColor: themePalette.primary,
+                            borderColor: themePalette.primaryBorder,
+                            borderWidth: 2,
+                            pointBackgroundColor: themePalette.primaryBorder,
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: themePalette.primaryBorder
+                        }]
+                    },
+                    options: {
+                        ...defaultChartOptions,
+                        scales: {
+                            r: {
+                                angleLines: { color: 'rgba(0, 0, 0, 0.1)' },
+                                grid: { color: 'rgba(0, 0, 0, 0.1)' },
+                                pointLabels: { font: { size: 13, family: "'Inter', sans-serif" }, color: '#3D4C5A' },
+                                ticks: { backdropColor: '#FDFBF8', stepSize: 2 },
+                                suggestedMin: 0,
+                                suggestedMax: 10
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+
+</body>
+</html>
